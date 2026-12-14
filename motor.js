@@ -248,6 +248,12 @@ export class Motor {
     this.abertas.clear();
     if (!c || !Object.keys(c.resultados).length) return null;
     const fim = this.amostras[this.amostras.length - 1];
+    // curva velocidade x tempo para o gráfico: [segundos desde a largada, km/h]
+    const t0 = c.inicio ?? this.amostras[c.iInicio].t;
+    const trecho = this.amostras.slice(c.iInicio);
+    let iMax = 0; trecho.forEach((s, i) => { if (s.v > trecho[iMax].v) iMax = i; });
+    c.curva = (c.inicio != null ? [[0, 0]] : []).concat(
+      trecho.slice(0, iMax + 2).filter(s => s.t - t0 <= 90).map(s => [+(s.t - t0).toFixed(2), +s.v.toFixed(1)]));
     if (c.altInicio != null && fim.alt != null && c.distancia > 50) {
       c.inclinacao = (fim.alt - c.altInicio) / c.distancia * 100;
     }

@@ -51,6 +51,15 @@
   label.op { display:flex; justify-content:space-between; align-items:center; gap:10px; background:var(--card); border:1px solid var(--linha); border-radius:14px; padding:12px; margin-bottom:8px; }
   label.op span small { display:block; color:var(--fraco); font-size:12px; }
   input[type=text] { background:#0f1318; color:var(--txt); border:1px solid var(--linha); border-radius:10px; padding:8px; width:150px; font-size:15px; }
+  .graf { margin-top:8px; background:#0f1318; border:1px solid var(--linha); border-radius:12px; padding:6px; }
+  .capa { position:fixed; inset:0; background:rgba(5,6,8,.94); z-index:9; overflow:auto; padding:calc(env(safe-area-inset-top) + 18px) 18px 24px; }
+  .capa .caixa { max-width:520px; margin:0 auto; }
+  .capa h2 { margin:0 0 4px; font-size:22px; }
+  .capa ol { padding-left:0; list-style:none; counter-reset:d; margin:14px 0; }
+  .capa li { counter-increment:d; background:var(--card); border:1px solid var(--linha); border-radius:14px; padding:12px 12px 12px 52px; margin-bottom:8px; position:relative; }
+  .capa li::before { content:counter(d); position:absolute; left:12px; top:12px; width:28px; height:28px; border-radius:50%; background:var(--destaque); color:#fff; font-weight:800; display:grid; place-items:center; }
+  .capa li b { display:block; margin-bottom:2px; }
+  .capa li span { color:var(--fraco); font-size:14px; }
   .oculto { display:none !important; }
   .tela-inicio { text-align:center; padding:30px 10px; }
   .tela-inicio p { color:var(--fraco); }
@@ -103,8 +112,24 @@
   <label class="op"><span>Voz<small>Fala os tempos em voz alta</small></span><input type="checkbox" id="voz" checked></label>
   <label class="op"><span>Usar acelerômetro na largada<small>Marca o instante exato em que você sai</small></span><input type="checkbox" id="usarAcel" checked></label>
   <p class="aviso">Precisão: o GPS do celular dá cerca de 1 leitura por segundo (alguns Android dão 5 ou 10). O app acha o instante exato entre leituras pela curva de aceleração. Para comparar, use o mesmo celular, a mesma reta e passe nos dois sentidos.</p>
+  <button class="btn sec" id="verDicas" style="width:100%;margin-bottom:8px">Ver dicas de como prender o celular</button>
   <button class="btn sec" id="apagarTudo">Apagar histórico</button>
 </section>
+
+<div class="capa oculto" id="dicas">
+  <div class="caixa">
+    <h2>Antes da primeira arrancada</h2>
+    <p class="aviso" style="margin-top:0">Quatro cuidados que fazem o tempo sair certo.</p>
+    <ol>
+      <li><b>Prenda firme no guidão</b><span>Use um suporte de moto com trava (garra ou X). O celular não pode balançar nem escorregar na saída: o tranco é o que marca a largada.</span></li>
+      <li><b>Tela para cima, com céu aberto</b><span>Nada de bolso, mochila ou embaixo do banco. Longe de túnel, viaduto e prédio alto, que tiram a precisão do GPS.</span></li>
+      <li><b>Espere a bolinha verde e o PRONTO</b><span>Ligue o app parado, espere a precisão ficar verde (até 5 m) e pare totalmente. Quando aparecer "PRONTO", é só arrancar.</span></li>
+      <li><b>Não mexa no celular durante a corrida</b><span>A voz fala os tempos. Olhe o resultado depois de parar: a corrida é salva sozinha no Histórico.</span></li>
+    </ol>
+    <p class="aviso">Para comparar tempos, use o mesmo celular e a mesma reta, e faça nos dois sentidos (vento e subida mudam o resultado).</p>
+    <button class="btn" id="fecharDicas" style="width:100%">Entendi</button>
+  </div>
+</div>
 
 <canvas id="tela" width="1080" height="1350" class="oculto"></canvas>
 
@@ -135,6 +160,9 @@ $('veiculo').oninput = e => { aj.veiculo = e.target.value; salvar(); };
 $('rollout').onchange = e => { aj.rollout = e.target.checked; motor.rollout = aj.rollout; salvar(); };
 $('voz').onchange = e => { aj.voz = e.target.checked; salvar(); };
 $('usarAcel').onchange = e => { aj.usarAcel = e.target.checked; salvar(); };
+$('verDicas').onclick = () => $('dicas').classList.remove('oculto');
+$('fecharDicas').onclick = () => { $('dicas').classList.add('oculto'); aj.viuDicas = true; salvar(); };
+if (!aj.viuDicas) $('dicas').classList.remove('oculto');
 $('apagarTudo').onclick = () => { if (confirm('Apagar todas as corridas?')) { dados.corridas = []; salvar(); desenharHistorico(); } };
 
 const NATIVO = window.Nativo?.ativo?.() === true;
@@ -171,7 +199,7 @@ const motor = new Motor({
 function guardar(c) {
   const resultados = {};
   for (const [k, r] of Object.entries(c.resultados)) resultados[k] = { tempo: +r.tempo.toFixed(3), velocidade: r.velocidade ? +r.velocidade.toFixed(1) : undefined, hz: +r.hz.toFixed(1), largada: r.largada };
-  const item = { quando: Date.now(), veiculo: aj.veiculo, vMax: +c.vMax.toFixed(1), inclinacao: c.inclinacao != null ? +c.inclinacao.toFixed(1) : null, rollout: aj.rollout, resultados };
+  const item = { quando: Date.now(), veiculo: aj.veiculo, vMax: +c.vMax.toFixed(1), inclinacao: c.inclinacao != null ? +c.inclinacao.toFixed(1) : null, rollout: aj.rollout, parado: c.parado, resultados, curva: c.curva };
   dados.corridas.unshift(item); salvar();
   ultimaFechada = item;
   $('estado').textContent = 'Corrida salva no histórico';
@@ -289,10 +317,33 @@ function desenharHistorico() {
     const ks = ORDEM.filter(k => c.resultados[k]);
     return `<div class="item"><div class="topo"><span>${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${c.veiculo ? ' · ' + esc(c.veiculo) : ''}</span><span>máx ${Math.round(c.vMax)} km/h${c.inclinacao != null ? ` · ${c.inclinacao > 0 ? '+' : ''}${c.inclinacao}%` : ''}</span></div>
       <div class="tempos">${ks.map(k => `<span>${rotulo(k)} <b>${fmt(c.resultados[k].tempo)} s</b></span>`).join('')}</div>
-      <div class="acoes"><button data-img="${i}">Imagem</button><button data-del="${i}">Apagar</button></div></div>`;
+      ${c.curva?.length > 2 ? `<div class="graf oculto" id="g${i}">${grafico(c)}</div>` : ''}
+      <div class="acoes">${c.curva?.length > 2 ? `<button data-graf="${i}">Gráfico</button>` : ''}<button data-img="${i}">Imagem</button><button data-del="${i}">Apagar</button></div></div>`;
   }).join('');
+  L.querySelectorAll('[data-graf]').forEach(b => b.onclick = () => {
+    const g = $('g' + b.dataset.graf); g.classList.toggle('oculto');
+    b.textContent = g.classList.contains('oculto') ? 'Gráfico' : 'Esconder gráfico';
+  });
   L.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { dados.corridas.splice(+b.dataset.del, 1); salvar(); desenharHistorico(); });
   L.querySelectorAll('[data-img]').forEach(b => b.onclick = () => imagem(dados.corridas[+b.dataset.img]));
+}
+// Gráfico velocidade x tempo (SVG), com as marcas de 100 e 200 km/h
+function grafico(c) {
+  const P = c.curva, W = 320, H = 170, ml = 34, mr = 8, mt = 8, mb = 22;
+  const tMax = Math.max(1, P.at(-1)[0]);
+  const vTopo = Math.max(50, Math.ceil(Math.max(...P.map(p => p[1])) / 50) * 50);
+  const X = t => ml + (t / tMax) * (W - ml - mr), Y = v => H - mb - (v / vTopo) * (H - mt - mb);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gráfico de velocidade">`;
+  for (let v = 0; v <= vTopo; v += 50) s += `<line x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#232a34"/><text x="${ml - 5}" y="${Y(v) + 4}" fill="#7d8896" font-size="10" text-anchor="end">${v}</text>`;
+  const passoT = tMax > 20 ? 5 : tMax > 8 ? 2 : 1;
+  for (let t = 0; t <= tMax + 0.01; t += passoT) s += `<text x="${X(t)}" y="${H - 6}" fill="#7d8896" font-size="10" text-anchor="middle">${t}s</text>`;
+  s += `<polyline fill="none" stroke="#ff3b30" stroke-width="2.5" stroke-linejoin="round" points="${P.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}"/>`;
+  if (c.parado !== false && !c.rollout) for (const k of ['0-100', '0-200']) {
+    const r = c.resultados[k]; if (!r) continue;
+    const v = +k.split('-')[1], x = X(r.tempo), y = Y(v);
+    s += `<line x1="${x}" x2="${x}" y1="${y}" y2="${H - mb}" stroke="#7d8896" stroke-dasharray="3 3"/><circle cx="${x}" cy="${y}" r="4" fill="#fff"/><text x="${x + 6}" y="${y + 14}" fill="#e8edf3" font-size="11" font-weight="700">${v} em ${fmt(r.tempo)} s</text>`;
+  }
+  return s + '</svg>';
 }
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
