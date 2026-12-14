@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0d10">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icone.svg">
+<link rel="apple-touch-icon" href="icone.svg">
+<title>Arrancada</title>
+<style>
+  :root { --bg:#0b0d10; --card:#151920; --linha:#232a34; --txt:#e8edf3; --fraco:#7d8896; --ok:#2fd27a; --alerta:#ffb020; --ruim:#ff4d4d; --destaque:#ff3b30; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  body { padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 14px); max-width:560px; margin:0 auto; }
+  header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:12px 0 8px; }
+  h1 { font-size:20px; margin:0; letter-spacing:.5px; }
+  h1 b { color:var(--destaque); }
+  .abas { display:flex; gap:6px; }
+  .abas button { background:var(--card); color:var(--fraco); border:1px solid var(--linha); border-radius:10px; padding:6px 9px; font-size:13px; }
+  .abas button.ativa { color:var(--txt); border-color:var(--destaque); }
+  .gps { display:flex; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--fraco); margin:4px 0 10px; }
+  .pilula { background:var(--card); border:1px solid var(--linha); border-radius:999px; padding:4px 10px; display:flex; align-items:center; gap:6px; }
+  .bola { width:8px; height:8px; border-radius:50%; background:var(--ruim); }
+  .bola.ok { background:var(--ok); } .bola.meio { background:var(--alerta); }
+  .velo { text-align:center; background:var(--card); border:1px solid var(--linha); border-radius:20px; padding:18px 10px 14px; }
+  .velo .num { font-size:96px; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+  .velo .un { color:var(--fraco); font-size:14px; letter-spacing:2px; }
+  .estado { margin-top:10px; font-weight:700; font-size:15px; padding:8px; border-radius:12px; background:#1d232c; }
+  .estado.pronto { background:rgba(47,210,122,.15); color:var(--ok); }
+  .estado.correndo { background:rgba(255,59,48,.15); color:var(--destaque); }
+  .grade { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+  .cel { background:var(--card); border:1px solid var(--linha); border-radius:14px; padding:10px 12px; }
+  .cel .rot { color:var(--fraco); font-size:12px; text-transform:uppercase; letter-spacing:1px; }
+  .cel .val { font-size:28px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .cel .val small { font-size:13px; color:var(--fraco); font-weight:600; }
+  .cel.novo { border-color:var(--destaque); animation:pisca 1s; }
+  .cel.recorde .rot::after { content:" · recorde"; color:var(--alerta); }
+  @keyframes pisca { from { background:rgba(255,59,48,.35);} to { background:var(--card);} }
+  .botoes { display:flex; gap:8px; margin-top:12px; }
+  .btn { flex:1; background:var(--destaque); color:#fff; border:0; border-radius:14px; padding:14px; font-size:16px; font-weight:700; }
+  .btn.sec { background:var(--card); border:1px solid var(--linha); color:var(--txt); }
+  .aviso { color:var(--fraco); font-size:13px; margin-top:12px; }
+  .lista .item { background:var(--card); border:1px solid var(--linha); border-radius:14px; padding:12px; margin-bottom:8px; }
+  .lista .topo { display:flex; justify-content:space-between; color:var(--fraco); font-size:13px; margin-bottom:6px; }
+  .lista .tempos { display:flex; flex-wrap:wrap; gap:6px 14px; font-variant-numeric:tabular-nums; }
+  .lista .tempos span b { color:var(--txt); }
+  .lista .tempos span { color:var(--fraco); font-size:14px; }
+  .lista .acoes { display:flex; gap:8px; margin-top:8px; }
+  .lista .acoes button { background:none; border:1px solid var(--linha); color:var(--fraco); border-radius:10px; padding:6px 10px; font-size:13px; }
+  label.op { display:flex; justify-content:space-between; align-items:center; gap:10px; background:var(--card); border:1px solid var(--linha); border-radius:14px; padding:12px; margin-bottom:8px; }
+  label.op span small { display:block; color:var(--fraco); font-size:12px; }
+  input[type=text] { background:#0f1318; color:var(--txt); border:1px solid var(--linha); border-radius:10px; padding:8px; width:150px; font-size:15px; }
+  .oculto { display:none !important; }
+  .tela-inicio { text-align:center; padding:30px 10px; }
+  .tela-inicio p { color:var(--fraco); }
+</style>
+</head>
+<body>
+<header>
+  <h1>ARRAN<b>CADA</b></h1>
+  <div class="abas">
+    <button data-aba="medir" class="ativa">Medir</button>
+    <button data-aba="historico">Histórico</button>
+    <button data-aba="ajustes">Ajustes</button>
+  </div>
+</header>
+
+<section id="aba-medir">
+  <div id="inicio" class="tela-inicio">
+    <p>Prenda o celular firme no suporte, deitado ou em pé, e fique em céu aberto.</p>
+    <button class="btn" id="ligar">Ligar GPS</button>
+    <p class="aviso">O app usa só o GPS e o acelerômetro do celular. Funciona com a tela ligada e o app aberto.</p>
+  </div>
+
+  <div id="painel" class="oculto">
+    <div class="gps">
+      <span class="pilula"><span class="bola" id="bolaGps"></span><span id="txtPrec">sem sinal</span></span>
+      <span class="pilula" id="txtHz">-- leituras/s</span>
+      <span class="pilula" id="txtAcel">acelerômetro: --</span>
+    </div>
+    <div class="velo">
+      <div class="num" id="vel">0</div>
+      <div class="un">KM/H</div>
+      <div class="estado" id="estado">Esperando o GPS firmar...</div>
+    </div>
+    <div class="grade" id="grade"></div>
+    <div class="botoes">
+      <button class="btn sec" id="zerar">Zerar</button>
+      <button class="btn" id="compartilhar" disabled>Imagem do resultado</button>
+    </div>
+    <p class="aviso" id="dica">Pare totalmente. Quando aparecer "PRONTO", é só arrancar: o tempo começa sozinho.</p>
+  </div>
+</section>
+
+<section id="aba-historico" class="oculto">
+  <div class="lista" id="lista"></div>
+</section>
+
+<section id="aba-ajustes" class="oculto">
+  <label class="op"><span>Veículo<small>Aparece no histórico e na imagem</small></span><input type="text" id="veiculo" placeholder="ex.: CB 650R"></label>
+  <label class="op"><span>Rollout de 1 pé<small>Desconta os primeiros 30 cm, como nas pistas e no Dragy (dá ~0,2 s a menos)</small></span><input type="checkbox" id="rollout"></label>
+  <label class="op"><span>Voz<small>Fala os tempos em voz alta</small></span><input type="checkbox" id="voz" checked></label>
+  <label class="op"><span>Usar acelerômetro na largada<small>Marca o instante exato em que você sai</small></span><input type="checkbox" id="usarAcel" checked></label>
+  <p class="aviso">Precisão: o GPS do celular dá cerca de 1 leitura por segundo (alguns Android dão 5 ou 10). O app acha o instante exato entre leituras pela curva de aceleração. Para comparar, use o mesmo celular, a mesma reta e passe nos dois sentidos.</p>
+  <button class="btn sec" id="apagarTudo">Apagar histórico</button>
+</section>
+
+<canvas id="tela" width="1080" height="1350" class="oculto"></canvas>
+
+<script type="module">
+import { Motor } from './motor.js';
+
+const $ = id => document.getElementById(id);
+const CHAVE = 'arrancada.v1';
+const dados = JSON.parse(localStorage.getItem(CHAVE) || '{"corridas":[],"ajustes":{}}');
+const aj = Object.assign({ veiculo: '', rollout: false, voz: true, usarAcel: true }, dados.ajustes);
+const salvar = () => { dados.ajustes = aj; localStorage.setItem(CHAVE, JSON.stringify(dados)); };
+
+const ORDEM = ['0-60', '0-100', '0-150', '0-200', '60-100', '80-120', '100-150', '100-200', '60 pés', '1/8 milha', '1/4 milha'];
+const chave = r => r.tipo === 'faixa' ? `${r.de}-${r.ate}` : r.nome;
+const ehFaixa = k => /^\d+-\d+$/.test(k);
+const rotulo = k => ehFaixa(k) ? `${k} km/h` : k;
+
+// ---------- abas ----------
+document.querySelectorAll('.abas button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.abas button').forEach(x => x.classList.toggle('ativa', x === b));
+  for (const a of ['medir', 'historico', 'ajustes']) $('aba-' + a).classList.toggle('oculto', a !== b.dataset.aba);
+  if (b.dataset.aba === 'historico') desenharHistorico();
+});
+
+// ---------- ajustes ----------
+$('veiculo').value = aj.veiculo; $('rollout').checked = aj.rollout; $('voz').checked = aj.voz; $('usarAcel').checked = aj.usarAcel;
+$('veiculo').oninput = e => { aj.veiculo = e.target.value; salvar(); };
+$('rollout').onchange = e => { aj.rollout = e.target.checked; motor.rollout = aj.rollout; salvar(); };
+$('voz').onchange = e => { aj.voz = e.target.checked; salvar(); };
+$('usarAcel').onchange = e => { aj.usarAcel = e.target.checked; salvar(); };
+$('apagarTudo').onclick = () => { if (confirm('Apagar todas as corridas?')) { dados.corridas = []; salvar(); desenharHistorico(); } };
+
+function falar(txt) {
+  if (!aj.voz || !('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(txt); u.lang = 'pt-BR'; u.rate = 1.1;
+  speechSynthesis.speak(u);
+}
+const fmt = t => t.toFixed(2).replace('.', ',');
+
+// ---------- motor ----------
+let corridaAtual = null, ultimaFechada = null;
+const motor = new Motor({
+  rollout: aj.rollout,
+  aoResultado: (r, c) => {
+    corridaAtual = c;
+    marcar(chave(r), r);
+    const k = chave(r);
+    if (['0-100', '100-200', '0-200', '1/4 milha'].includes(k)) falar(`${ehFaixa(k) ? k.replace('-', ' a ') : k}: ${fmt(r.tempo)} segundos`);
+    $('compartilhar').disabled = false;
+  },
+  aoEstado: (e, c) => {
+    const el = $('estado');
+    el.className = 'estado ' + (e === 'pronto' ? 'pronto' : e === 'correndo' ? 'correndo' : '');
+    if (e === 'pronto') { el.textContent = 'PRONTO · pode arrancar'; prepararGrade(); }
+    if (e === 'correndo') el.textContent = motor.corrida?.parado ? 'MEDINDO' : 'MEDINDO RETOMADAS';
+    if (e === 'fim' && c) guardar(c);
+  },
+});
+
+function guardar(c) {
+  const resultados = {};
+  for (const [k, r] of Object.entries(c.resultados)) resultados[k] = { tempo: +r.tempo.toFixed(3), velocidade: r.velocidade ? +r.velocidade.toFixed(1) : undefined, hz: +r.hz.toFixed(1), largada: r.largada };
+  const item = { quando: Date.now(), veiculo: aj.veiculo, vMax: +c.vMax.toFixed(1), inclinacao: c.inclinacao != null ? +c.inclinacao.toFixed(1) : null, rollout: aj.rollout, resultados };
+  dados.corridas.unshift(item); salvar();
+  ultimaFechada = item;
+  $('estado').textContent = 'Corrida salva no histórico';
+}
+
+function melhor(k) {
+  let m = null;
+  for (const c of dados.corridas) { const r = c.resultados[k]; if (r && (!aj.veiculo || c.veiculo === aj.veiculo) && (m == null || r.tempo < m)) m = r.tempo; }
+  return m;
+}
+
+function prepararGrade() {
+  $('grade').innerHTML = ['0-100', '0-200', '100-200', '1/4 milha', '0-60', '60 pés'].map(k =>
+    `<div class="cel" id="c-${k.replace(/\W/g, '_')}"><div class="rot">${rotulo(k)}</div><div class="val">--</div></div>`).join('');
+}
+function marcar(k, r) {
+  const id = 'c-' + k.replace(/\W/g, '_');
+  let el = $(id);
+  if (!el) { el = document.createElement('div'); el.className = 'cel'; el.id = id; el.innerHTML = `<div class="rot">${rotulo(k)}</div><div class="val"></div>`; $('grade').appendChild(el); }
+  const rec = melhor(k);
+  el.querySelector('.val').innerHTML = `${fmt(r.tempo)}<small> s${r.velocidade ? ` · ${Math.round(r.velocidade)} km/h` : ''}</small>`;
+  el.classList.remove('novo'); void el.offsetWidth; el.classList.add('novo');
+  el.classList.toggle('recorde', rec == null || r.tempo < rec);
+}
+
+$('zerar').onclick = () => { const c = motor.encerrar(); motor.reiniciar(); prepararGrade(); $('estado').textContent = 'Pare o veículo para armar'; $('estado').className = 'estado'; void c; };
+
+// ---------- modo demonstração (?demo): corrida falsa de moto, 1 leitura/s ----------
+if (new URLSearchParams(location.search).has('demo')) {
+  const perfil = []; let v = 0, t = 0;
+  while (v < 210) { const a = 9.5 * (1 - (v / 270) ** 2) * 3.6; v += a * 0.01; t += 0.01; perfil.push([t, v]); }
+  navigator.geolocation.watchPosition = ok => {
+    const t0 = Date.now(), largada = t0 + 4300;
+    setInterval(() => {
+      const agora = Date.now(), dt = (agora - largada) / 1000;
+      const vel = dt <= 0 ? 0 : (perfil.find(p => p[0] >= dt) || perfil.at(-1))[1];
+      ok({ timestamp: agora, coords: { speed: vel / 3.6, accuracy: 3, latitude: -23.18, longitude: -46.88, altitude: 760 } });
+    }, 1000);
+    return 1;
+  };
+  setTimeout(() => $('ligar').click(), 300);
+}
+
+// ---------- GPS ----------
+const tempos = [];
+let wake = null;
+async function manterTela() {
+  try { wake = await navigator.wakeLock?.request('screen'); } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('painel').offsetParent) manterTela(); });
+
+$('ligar').onclick = async () => {
+  if (!('geolocation' in navigator)) return alert('Este navegador não tem GPS.');
+  await ligarAcel();
+  manterTela();
+  $('inicio').classList.add('oculto'); $('painel').classList.remove('oculto');
+  prepararGrade();
+  navigator.geolocation.watchPosition(pos => {
+    const c = pos.coords, t = pos.timestamp / 1000;
+    tempos.push(t); while (tempos.length > 6) tempos.shift();
+    const hz = tempos.length > 1 ? (tempos.length - 1) / (tempos[tempos.length - 1] - tempos[0]) : 0;
+    $('txtHz').textContent = `${hz ? hz.toFixed(1) : '--'} leituras/s`;
+    const p = c.accuracy;
+    $('txtPrec').textContent = `precisão ${Math.round(p)} m`;
+    $('bolaGps').className = 'bola ' + (p <= 5 ? 'ok' : p <= 15 ? 'meio' : '');
+    const v = c.speed != null && c.speed >= 0 ? c.speed * 3.6 : null;
+    if (p > 30) { $('estado').textContent = 'Sinal fraco: vá para céu aberto'; return; }
+    motor.amostra({ t, v, lat: c.latitude, lon: c.longitude, alt: c.altitude, prec: p });
+    $('vel').textContent = Math.round(motor.amostras.at(-1)?.v ?? 0);
+  }, err => {
+    $('estado').textContent = err.code === 1 ? 'Permissão de localização negada' : 'Erro no GPS: ' + err.message;
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+};
+
+// ---------- acelerômetro: marca o instante da largada ----------
+let gBase = null, picos = 0;
+async function ligarAcel() {
+  if (typeof DeviceMotionEvent === 'undefined') { $('txtAcel').textContent = 'acelerômetro: não tem'; return; }
+  if (typeof DeviceMotionEvent.requestPermission === 'function') {
+    try { if (await DeviceMotionEvent.requestPermission() !== 'granted') { $('txtAcel').textContent = 'acelerômetro: negado'; return; } } catch { return; }
+  }
+  window.addEventListener('devicemotion', e => {
+    const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+    const vec = [a.x, a.y, a.z];
+    if (motor.estado !== 'pronto') { gBase = null; picos = 0; return; }
+    // Parado: aprende a gravidade (média lenta). Arrancada = vetor se afastando da gravidade.
+    if (!gBase) { gBase = vec; return; }
+    const d = Math.hypot(vec[0] - gBase[0], vec[1] - gBase[1], vec[2] - gBase[2]);
+    if (d < 0.8) { gBase = gBase.map((g, i) => g * 0.98 + vec[i] * 0.02); picos = 0; return; }
+    if (d > 1.5) {
+      picos++;
+      // 4 leituras seguidas acima de ~0,15 g (≈ 60-80 ms) = largada; volta ao 1º pico
+      if (picos === 4 && aj.usarAcel) motor.largadaDetectada(Date.now() / 1000 - (e.interval || 16) * 3 / 1000);
+    } else picos = 0;
+  });
+  $('txtAcel').textContent = 'acelerômetro: ok';
+}
+
+// ---------- histórico ----------
+function desenharHistorico() {
+  const L = $('lista');
+  if (!dados.corridas.length) { L.innerHTML = '<p class="aviso">Nenhuma corrida ainda.</p>'; return; }
+  L.innerHTML = dados.corridas.map((c, i) => {
+    const d = new Date(c.quando);
+    const ks = ORDEM.filter(k => c.resultados[k]);
+    return `<div class="item"><div class="topo"><span>${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${c.veiculo ? ' · ' + esc(c.veiculo) : ''}</span><span>máx ${Math.round(c.vMax)} km/h${c.inclinacao != null ? ` · ${c.inclinacao > 0 ? '+' : ''}${c.inclinacao}%` : ''}</span></div>
+      <div class="tempos">${ks.map(k => `<span>${rotulo(k)} <b>${fmt(c.resultados[k].tempo)} s</b></span>`).join('')}</div>
+      <div class="acoes"><button data-img="${i}">Imagem</button><button data-del="${i}">Apagar</button></div></div>`;
+  }).join('');
+  L.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { dados.corridas.splice(+b.dataset.del, 1); salvar(); desenharHistorico(); });
+  L.querySelectorAll('[data-img]').forEach(b => b.onclick = () => imagem(dados.corridas[+b.dataset.img]));
+}
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+// ---------- imagem para story/reel ----------
+$('compartilhar').onclick = () => {
+  const c = !motor.corrida ? ultimaFechada : corridaAtual && {
+    quando: Date.now(), veiculo: aj.veiculo, vMax: corridaAtual.vMax, inclinacao: null,
+    resultados: Object.fromEntries(Object.entries(corridaAtual.resultados).map(([k, r]) => [k, { tempo: r.tempo, velocidade: r.velocidade }])),
+  };
+  if (c) imagem(c);
+};
+
+async function imagem(c) {
+  const cv = $('tela'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, '#14181e'); grad.addColorStop(1, '#050608');
+  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#ff3b30'; g.fillRect(0, 0, W, 14);
+  g.textAlign = 'left'; g.fillStyle = '#e8edf3'; g.font = '800 64px system-ui,sans-serif';
+  g.fillText('ARRANCADA', 70, 140);
+  g.fillStyle = '#7d8896'; g.font = '500 38px system-ui,sans-serif';
+  const d = new Date(c.quando);
+  g.fillText(`${c.veiculo || ''}${c.veiculo ? '  ·  ' : ''}${d.toLocaleDateString('pt-BR')}`, 70, 200);
+  const ks = ORDEM.filter(k => c.resultados[k]);
+  const principal = ['0-100', '1/4 milha', '100-200', '0-200'].find(k => c.resultados[k]) || ks[0];
+  if (principal) {
+    g.fillStyle = '#7d8896'; g.font = '600 44px system-ui,sans-serif'; g.fillText(rotulo(principal).toUpperCase(), 70, 360);
+    g.fillStyle = '#ffffff'; g.font = '900 260px system-ui,sans-serif'; g.fillText(fmt(c.resultados[principal].tempo), 60, 600);
+    g.fillStyle = '#ff3b30'; g.font = '800 80px system-ui,sans-serif'; g.fillText('s', 60 + g.measureText(fmt(c.resultados[principal].tempo)).width + 0, 600);
+  }
+  let y = 760; g.font = '600 46px system-ui,sans-serif';
+  for (const k of ks.filter(k => k !== principal).slice(0, 7)) {
+    g.fillStyle = '#7d8896'; g.textAlign = 'left'; g.fillText(rotulo(k), 70, y);
+    g.fillStyle = '#e8edf3'; g.textAlign = 'right';
+    const r = c.resultados[k];
+    g.fillText(`${fmt(r.tempo)} s${r.velocidade ? `  @ ${Math.round(r.velocidade)}` : ''}`, W - 70, y);
+    g.strokeStyle = '#232a34'; g.beginPath(); g.moveTo(70, y + 26); g.lineTo(W - 70, y + 26); g.stroke();
+    y += 80;
+  }
+  g.textAlign = 'left'; g.fillStyle = '#7d8896'; g.font = '500 32px system-ui,sans-serif';
+  g.fillText(`Velocidade máxima ${Math.round(c.vMax)} km/h  ·  medido por GPS do celular`, 70, H - 70);
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  const arq = new File([blob], `arrancada-${c.quando}.png`, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [arq] })) { try { await navigator.share({ files: [arq], title: 'Arrancada' }); return; } catch {} }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = arq.name; a.click();
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
