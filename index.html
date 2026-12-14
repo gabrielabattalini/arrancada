@@ -137,8 +137,11 @@ $('voz').onchange = e => { aj.voz = e.target.checked; salvar(); };
 $('usarAcel').onchange = e => { aj.usarAcel = e.target.checked; salvar(); };
 $('apagarTudo').onclick = () => { if (confirm('Apagar todas as corridas?')) { dados.corridas = []; salvar(); desenharHistorico(); } };
 
+const NATIVO = window.Nativo?.ativo?.() === true;
 function falar(txt) {
-  if (!aj.voz || !('speechSynthesis' in window)) return;
+  if (!aj.voz) return;
+  if (NATIVO) return Nativo.falar(txt);
+  if (!('speechSynthesis' in window)) return;
   const u = new SpeechSynthesisUtterance(txt); u.lang = 'pt-BR'; u.rate = 1.1;
   speechSynthesis.speak(u);
 }
@@ -156,6 +159,7 @@ const motor = new Motor({
     $('compartilhar').disabled = false;
   },
   aoEstado: (e, c) => {
+    if (NATIVO) Nativo.estado(e);
     const el = $('estado');
     el.className = 'estado ' + (e === 'pronto' ? 'pronto' : e === 'correndo' ? 'correndo' : '');
     if (e === 'pronto') { el.textContent = 'PRONTO · pode arrancar'; prepararGrade(); }
@@ -219,24 +223,34 @@ async function manterTela() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('painel').offsetParent) manterTela(); });
 
-$('ligar').onclick = async () => {
+// Uma leitura de GPS (do navegador ou do Android). t em segundos, v em km/h ou null.
+function leitura(t, v, lat, lon, alt, p) {
+  tempos.push(t); while (tempos.length > 10) tempos.shift();
+  const hz = tempos.length > 1 ? (tempos.length - 1) / (tempos[tempos.length - 1] - tempos[0]) : 0;
+  $('txtHz').textContent = `${hz ? hz.toFixed(1) : '--'} leituras/s`;
+  $('txtPrec').textContent = `precisão ${Math.round(p)} m`;
+  $('bolaGps').className = 'bola ' + (p <= 5 ? 'ok' : p <= 15 ? 'meio' : '');
+  if (p > 30) { $('estado').textContent = 'Sinal fraco: vá para céu aberto'; return; }
+  motor.amostra({ t, v, lat, lon, alt, prec: p });
+  $('vel').textContent = Math.round(motor.amostras.at(-1)?.v ?? 0);
+}
+const mostrarPainel = () => { $('inicio').classList.add('oculto'); $('painel').classList.remove('oculto'); prepararGrade(); };
+
+if (NATIVO) {
+  // App Android: GPS e acelerômetro vêm direto do celular, no mesmo relógio
+  window.__gps = (t, v, lat, lon, alt, p) => leitura(t, v, lat, lon, alt, p);
+  window.__largada = t => { if (aj.usarAcel) motor.largadaDetectada(t); };
+  window.__acel = ok => { $('txtAcel').textContent = 'acelerômetro: ' + (ok ? 'ok' : 'não tem'); };
+  window.__erroGps = msg => { $('estado').textContent = msg; };
+  $('ligar').onclick = () => { mostrarPainel(); Nativo.ligar(); };
+} else $('ligar').onclick = async () => {
   if (!('geolocation' in navigator)) return alert('Este navegador não tem GPS.');
   await ligarAcel();
   manterTela();
-  $('inicio').classList.add('oculto'); $('painel').classList.remove('oculto');
-  prepararGrade();
+  mostrarPainel();
   navigator.geolocation.watchPosition(pos => {
-    const c = pos.coords, t = pos.timestamp / 1000;
-    tempos.push(t); while (tempos.length > 6) tempos.shift();
-    const hz = tempos.length > 1 ? (tempos.length - 1) / (tempos[tempos.length - 1] - tempos[0]) : 0;
-    $('txtHz').textContent = `${hz ? hz.toFixed(1) : '--'} leituras/s`;
-    const p = c.accuracy;
-    $('txtPrec').textContent = `precisão ${Math.round(p)} m`;
-    $('bolaGps').className = 'bola ' + (p <= 5 ? 'ok' : p <= 15 ? 'meio' : '');
-    const v = c.speed != null && c.speed >= 0 ? c.speed * 3.6 : null;
-    if (p > 30) { $('estado').textContent = 'Sinal fraco: vá para céu aberto'; return; }
-    motor.amostra({ t, v, lat: c.latitude, lon: c.longitude, alt: c.altitude, prec: p });
-    $('vel').textContent = Math.round(motor.amostras.at(-1)?.v ?? 0);
+    const c = pos.coords;
+    leitura(pos.timestamp / 1000, c.speed != null && c.speed >= 0 ? c.speed * 3.6 : null, c.latitude, c.longitude, c.altitude, c.accuracy);
   }, err => {
     $('estado').textContent = err.code === 1 ? 'Permissão de localização negada' : 'Erro no GPS: ' + err.message;
   }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
@@ -319,13 +333,14 @@ async function imagem(c) {
   }
   g.textAlign = 'left'; g.fillStyle = '#7d8896'; g.font = '500 32px system-ui,sans-serif';
   g.fillText(`Velocidade máxima ${Math.round(c.vMax)} km/h  ·  medido por GPS do celular`, 70, H - 70);
+  if (NATIVO) return Nativo.compartilhar(cv.toDataURL('image/png').split(',')[1], `arrancada-${c.quando}.png`);
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
   const arq = new File([blob], `arrancada-${c.quando}.png`, { type: 'image/png' });
   if (navigator.canShare?.({ files: [arq] })) { try { await navigator.share({ files: [arq], title: 'Arrancada' }); return; } catch {} }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = arq.name; a.click();
 }
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!NATIVO && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>

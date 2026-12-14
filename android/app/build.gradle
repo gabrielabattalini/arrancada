@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+
+// A tela é a mesma do site: copia index.html, motor.js e o ícone da pasta de cima.
+def webDir = layout.buildDirectory.dir('web')
+tasks.register('copiarWeb', Copy) {
+    from(rootProject.file('..')) { include 'index.html', 'motor.js', 'icone.svg' }
+    into webDir.map { it.dir('www') }
+}
+preBuild.dependsOn 'copiarWeb'
+
+android {
+    namespace 'com.gabriel.arrancada'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.gabriel.arrancada'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    sourceSets { main { assets.srcDirs += [webDir.get().asFile] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
