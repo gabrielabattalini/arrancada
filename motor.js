@@ -96,6 +96,8 @@ export class Motor {
   amostra({ t, v, lat, lon, alt = null, prec = null }) {
     const ant = this.amostras[this.amostras.length - 1];
     if (ant && t <= ant.t) return;
+    // leitura repetida (o chip reenviou a última posição): não traz informação nova e atrasa os cruzamentos
+    if (ant && v != null && v > 0 && v === ant.v && lat === ant.lat && lon === ant.lon) return;
     if (v == null || Number.isNaN(v)) {
       v = ant && lat != null ? distKm(ant, { lat, lon }) / (t - ant.t) * KMH : 0;
     }
